@@ -19,6 +19,9 @@ public interface UserService {
 
     void updateUserAvatar(User user);
 
+    /** 按主键更新资料，调用方必须自己确定 id 来自登录态。 */
+    void updateUserAvatarById(User user);
+
     void updateUsername(String oldUsername, String newUsername);
 
     void updatePasswordByUsername(PasswordDTO passwordDTO);

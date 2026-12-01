@@ -9,6 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -21,6 +22,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.nio.file.Path;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -90,22 +93,46 @@ class PersonalControllerTest {
     }
 
     @Test
-    @DisplayName("更新用户信息 - 成功")
+    @DisplayName("更新用户信息 - 成功，且只按登录态里的 id 更新")
     void userUpdateInfo_ShouldSucceed() throws Exception {
         String json = """
                 {
-                    "username": "testuser",
+                    "username": "someone-else",
+                    "password": "pwned",
+                    "role": "管理员",
                     "avatar": "/assets/new-avatar.jpg"
                 }
                 """;
 
         mockMvc.perform(put("/personal/profile")
+                        .requestAttr("loginUserId", 7L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("1"));
 
-        verify(userService).updateUserAvatar(any(User.class));
+        // 目标行必须是登录用户，且密码/角色/账号不能被请求体改写
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userService).updateUserAvatarById(captor.capture());
+        User saved = captor.getValue();
+        assertEquals(7L, saved.getId());
+        assertNull(saved.getPassword());
+        assertNull(saved.getRole());
+        assertNull(saved.getUsername());
+        assertEquals("/assets/new-avatar.jpg", saved.getAvatar());
+    }
+
+    @Test
+    @DisplayName("更新用户信息 - 没有登录态时拒绝")
+    void userUpdateInfo_ShouldReject_WhenNotLoggedIn() throws Exception {
+        mockMvc.perform(put("/personal/profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"avatar\":\"/assets/x.jpg\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("-1"));
+
+        verify(userService, never()).updateUserAvatarById(any(User.class));
+        verify(userService, never()).updateUserAvatar(any(User.class));
     }
 
     @Test

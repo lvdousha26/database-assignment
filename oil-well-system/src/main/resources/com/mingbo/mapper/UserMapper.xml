@@ -52,14 +52,10 @@
     </update>
 
     <update id="updateUserAvatarById">
+        <!-- 资料更新只碰展示类字段：账号、密码、角色、启停用走各自专用 SQL，
+             这样即使调用方忘了清字段，也无法在这里提权。 -->
         update tb_user
         <set>
-            <if test="username != null and username != ''">
-                username = #{username},
-            </if>
-            <if test="password != null and password != ''">
-                password = #{password},
-            </if>
             <if test="gender != null and gender != ''">
                 gender = #{gender},
             </if>
@@ -72,15 +68,8 @@
             <if test="bio != null">
                 bio = #{bio},
             </if>
-            <if test="status != null">
-                status = #{status},
-            </if>
-            <if test="role != null and role != ''">
-                `role` = #{role},
-            </if>
         </set>
         where id = #{id};
-
     </update>
 
     <update id="updateUsername">

@@ -46,6 +46,11 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public void updateUserAvatarById(User user) {
+        userMapper.updateUserAvatarById(user);
+    }
+
+    @Override
     public void updateUsername(String oldUsername, String newUsername) {
         userMapper.updateUsername(oldUsername, newUsername);
     }

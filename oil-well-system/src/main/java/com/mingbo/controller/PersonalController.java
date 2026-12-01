@@ -1,6 +1,7 @@
 package com.mingbo.controller;
 
 
+import com.mingbo.interceptor.LoginCheckInterceptor;
 import com.mingbo.pojo.PasswordDTO;
 import com.mingbo.pojo.Result;
 import com.mingbo.pojo.User;
@@ -42,6 +43,8 @@ public class PersonalController {
     public Result selectByUsername(@RequestParam("username") String username) {
         User user = userService.selectByName(username);
         if (user != null) {
+            // 任何登录用户都能查到这个接口，密码（明文）绝不能出现在响应里
+            user.setPassword(null);
             return Result.success(user);
         }
         return Result.error("error");
@@ -49,13 +52,25 @@ public class PersonalController {
 
     /**
      * 更新用户信息
-     * @param user
-     * @return
+     *
+     * 目标行必须由登录态决定：以前直接拿请求体里的 username 做 where 条件，
+     * 任何人改一个 username 就能改写别人的密码和角色。
      */
     @PutMapping("profile")
-    public Result userUpdateInfo(@RequestBody User user) {
-        log.info("更新用户头像信息, {}",user);
-        userService.updateUserAvatar(user);
+    public Result userUpdateInfo(@RequestBody User user,
+                                 @RequestAttribute(value = LoginCheckInterceptor.LOGIN_USER_ID,
+                                         required = false) Long loginUserId) {
+        if (loginUserId == null) {
+            return Result.error("NOT_LOGIN");
+        }
+        log.info("更新用户信息, 用户 {} 提交 {}", loginUserId, user);
+        user.setId(loginUserId);
+        // 账号、密码、角色、启停用各有专用接口，资料接口一律不碰
+        user.setUsername(null);
+        user.setPassword(null);
+        user.setRole(null);
+        user.setStatus(null);
+        userService.updateUserAvatarById(user);
         return Result.success();
     }
 
@@ -69,10 +84,18 @@ public class PersonalController {
     @PostMapping("/upload")
     public Result uploadFile(@RequestParam("file") MultipartFile file,
                              @RequestParam("type") String type,
-                             @RequestParam("username") String username) {
+                             @RequestParam(value = "username", required = false) String username,
+                             @RequestAttribute(value = LoginCheckInterceptor.LOGIN_USERNAME,
+                                     required = false) String loginUsername) {
         String error = CommonController.validateFile(file);
         if (error != null) {
             return Result.error(error);
+        }
+
+        // 目标用户取自登录态，避免把别人的头像/背景覆盖掉
+        String owner = loginUsername != null && !loginUsername.isEmpty() ? loginUsername : username;
+        if (owner == null || owner.isEmpty()) {
+            return Result.error("NOT_LOGIN");
         }
 
         try {
@@ -86,7 +109,7 @@ public class PersonalController {
             // 生成唯一文件名
             String originalName = file.getOriginalFilename();
             String ext = originalName != null ? originalName.substring(originalName.lastIndexOf(".")) : ".jpg";
-            String filename = type + "_" + username + "_" + UUID.randomUUID().toString().substring(0, 8) + ext;
+            String filename = type + "_" + owner + "_" + UUID.randomUUID().toString().substring(0, 8) + ext;
             File dest = new File(dir, filename);
             log.info("上传文件到: {}", dest.getAbsolutePath());
             file.transferTo(dest);
@@ -95,7 +118,7 @@ public class PersonalController {
 
             // 更新用户记录
             User user = new User();
-            user.setUsername(username);
+            user.setUsername(owner);
             if ("avatar".equals(type)) {
                 user.setAvatar(filePath);
             } else if ("background".equals(type)) {

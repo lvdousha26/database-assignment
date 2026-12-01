@@ -24,6 +24,8 @@ public interface UserMapper {
 
     void updateUserAvatarByUsername(User user);
 
+    void updateUserAvatarById(User user);
+
     void updatePasswordByUsername(PasswordDTO passwordDTO);
 
     void updateUsername(@Param("oldUsername") String oldUsername, @Param("newUsername") String newUsername);
