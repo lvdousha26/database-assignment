@@ -63,7 +63,7 @@ public class PersonalController {
         if (loginUserId == null) {
             return Result.error("NOT_LOGIN");
         }
-        log.info("更新用户信息, 用户 {} 提交 {}", loginUserId, user);
+        log.info("更新用户信息，用户 ID：{}", loginUserId);
         user.setId(loginUserId);
         // 账号、密码、角色、启停用各有专用接口，资料接口一律不碰
         user.setUsername(null);
@@ -160,8 +160,11 @@ public class PersonalController {
         String username = passwordDTO.getUsername();
         String new_pwd = passwordDTO.getNew_pwd();
         String re_pwd = passwordDTO.getRe_pwd();
-        User user = userService.getByUsernameAndPassword(username,old_pwd);
-        if (user != null && new_pwd.equals(re_pwd)) {
+        if (new_pwd == null || new_pwd.isBlank() || !new_pwd.equals(re_pwd)) {
+            return Result.error("error");
+        }
+        User user = userService.getByUsernameAndPassword(username, old_pwd);
+        if (user != null) {
             userService.updatePasswordByUsername(passwordDTO);
             return Result.success();
         }
