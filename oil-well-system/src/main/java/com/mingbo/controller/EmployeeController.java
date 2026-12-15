@@ -36,7 +36,7 @@ public class EmployeeController {
     @PostMapping
     public Result save(@RequestBody User user) {
         permissionService.requireAdmin();
-        log.info("新增用户：{}", user);
+        log.info("新增用户");
         String username = user.getUsername();
         if (user.getStatus() == null){
             return Result.error("用户状态不能为空");
@@ -111,7 +111,7 @@ public class EmployeeController {
     @PutMapping
     public Result update(@RequestBody User user) {
         permissionService.requireAdmin();
-        log.info("编辑用户信息：{}", user);
+        log.info("编辑用户信息，用户 ID：{}", user.getId());
         String username = user.getUsername();
         User userObjct = userService.selectByName(username);
         if (userObjct != null && !userObjct.getId().equals(user.getId())) {

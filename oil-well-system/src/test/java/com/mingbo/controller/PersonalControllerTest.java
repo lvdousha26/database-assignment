@@ -20,7 +20,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Path;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -244,6 +243,18 @@ class PersonalControllerTest {
                 .andExpect(jsonPath("$.code").value("1"));
 
         verify(userService).updatePasswordByUsername(any(PasswordDTO.class));
+    }
+
+    @Test
+    @DisplayName("修改密码 - 不允许缺失或空白的新密码")
+    void updatePassword_ShouldRejectMissingOrBlankPassword() {
+        for (String value : new String[]{null, "", " "}) {
+            PasswordDTO request = new PasswordDTO(testUser.getPassword(), value, value, testUser.getUsername());
+            Result result = personalController.updatePassword(request);
+            assertEquals("-1", result.getCode());
+        }
+        verify(userService, never()).getByUsernameAndPassword(any(), any());
+        verify(userService, never()).updatePasswordByUsername(any());
     }
 
     @Test
